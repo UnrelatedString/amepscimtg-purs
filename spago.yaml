@@ -1,0 +1,26 @@
+package:
+  name: amepscimtg-purs
+  description: https://www.toothycat.net/~hologram/Magic/ better interpreter
+  dependencies:
+    - prelude: ">=6.0.2 <7.0.0"
+    - css
+    - effect
+    - foldable-traversable
+    - halogen
+    - halogen-css
+    - transformers
+    - web-html
+  test:
+    main: Test.Main
+    dependencies:
+      - spec
+      - spec-quickcheck
+      - spec-node
+      - my-spec-reporter
+workspace:
+  packageSet:
+    registry: 82.1.1
+  extraPackages:
+    my-spec-reporter:
+      git: https://github.com/UnrelatedString/my-spec-reporter.git
+      ref: main

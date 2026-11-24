@@ -1,5 +1,7 @@
 module Magic.Program
   ( Digit (..)
+  , InstructionTriple (Inst)
+  , Instruction (..)
   ) where
 
 import Prelude
@@ -61,3 +63,25 @@ instance Foldable InstructionTriple where
 
 decimals :: InstructionTriple Digit -> String
 decimals = intercalate " " <<< map decimal
+
+-- kinda want to innovate a distinction between register-for-its-value and register-as-pointer but even naming that is hard so nah
+-- especially when there's only a handful of instructions that touch the tape
+newtype Reg = Reg Digit
+derive newtype instance Eq Reg
+
+newtype Val = Val Digit
+
+-- TODO: extended instruction set from https://cyh31.neocities.org/amepscimtg/explanation ?
+data Instruction
+  = Set Reg Reg
+  | Zero Reg
+  | Add Reg Reg
+  | Add1 Reg
+  | Halve Reg
+  | SubCond Reg Reg
+  | Sub1Cond Reg
+  | Mult Reg Reg
+  | DivCeil Reg Reg
+  | AInput Reg
+  | BInput Reg
+  | SetF Reg

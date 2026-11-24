@@ -5,6 +5,7 @@ package:
     - prelude: ">=6.0.2 <7.0.0"
     - css
     - effect
+    - enums
     - foldable-traversable
     - halogen
     - halogen-css

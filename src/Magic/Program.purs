@@ -6,6 +6,7 @@ import Prelude
 
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
+import Data.Foldable (intercalate)
 import Data.Generic.Rep (class Generic)
 import Data.Show.Generic (genericShow)
 
@@ -44,3 +45,13 @@ instance BoundedEnum Digit where
 
 decimal :: Digit -> String
 decimal = fromEnum >>> show
+
+data InstructionTriple = Inst Digit Digit Digit
+derive instance Generic InstructionTriple _
+derive instance Eq InstructionTriple
+
+instance Show InstructionTriple where
+  show = genericShow
+
+decimals :: InstructionTriple -> String
+decimals (Inst a b c) = intercalate " " $ decimal <$> [a,b,c]

@@ -64,8 +64,6 @@ instance Foldable InstructionTriple where
 decimals :: InstructionTriple Digit -> String
 decimals = intercalate " " <<< map decimal
 
--- kinda want to innovate a distinction between register-for-its-value and register-as-pointer but even naming that is hard so nah
--- especially when there's only a handful of instructions that touch the tape
 newtype Reg = Reg Digit
 derive newtype instance Eq Reg
 
@@ -85,3 +83,24 @@ data Instruction
   | AInput Reg
   | BInput Reg
   | SetF Reg
+  | SetNF Reg
+  | Rand6 Reg
+  | Rand20 Reg
+  | NumBuild Val Val
+  | Store Reg Reg
+  | Load Reg Reg
+  | JumpFwd Val
+  | JumpBwd Val
+  | JumpFwdNF Val
+  | JumpBwdNF Val
+  | JumpFwdF Val
+  | JumpBwdF Val
+  | CallFwd
+  | Return Val
+  | CallBwd
+  | CallBwdR
+  | FLess Reg Reg
+  | FIsZero Reg
+  | HaltD
+  | HaltA
+  | HaltB

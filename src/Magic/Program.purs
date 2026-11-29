@@ -150,3 +150,47 @@ mnemonic = uncurryInst m
   m D4 D0 D1 = Just $ HaltA
   m D4 D0 D2 = Just $ HaltB
   m _ _ _ = Nothing
+
+  -- only failure mode is impossible equal operands so richer error reporting can be punted to parser
+assemble :: Instruction -> Maybe (InstructionTriple Digit)
+assemble = map a <<< validate
+  where
+  validate :: Instruction -> Maybe Instruction
+  validate (Set y z) | y == z = Nothing
+  validate (SubCond y z) | y == z = Nothing
+  validate (FLess z y) | y == z = Nothing
+  validate i = Just i
+  a :: Instruction -> InstructionTriple Digit
+  a (Set y z) = Inst D5 y z
+  a (Zero y) = Inst D5 y y
+  a (Add y z) = Inst D0 y z
+  a (Add1 z) = Inst D4 D1 z
+  a (Halve z) = Inst D4 D2 z
+  a (SubCond z y) = Inst D1 y z
+  a (Sub1Cond z) = Inst D1 z z
+  a (Mult z y) = Inst D6 y z
+  a (DivCeil y z) = Inst D7 y z
+  a (AInput y) = Inst D2 y D0
+  a (BInput y) = Inst D2 y D1
+  a (SetF y) = Inst D2 y D2
+  a (SetNF y) = Inst D2 y D3
+  a (Rand6 y) = Inst D2 y D4
+  a (Rand20 y) = Inst D2 y D5
+  a (NumBuild y z) = Inst Da y z
+  a (Store z y) = Inst D8 y z
+  a (Load y z) = Inst D9 y z
+  a (JumpFwd z) = Inst D3 D0 z
+  a (JumpBwd z) = Inst D3 D1 z
+  a (JumpFwdNF z) = Inst D3 D2 z
+  a (JumpBwdNF z) = Inst D3 D3 z
+  a (JumpFwdF z) = Inst D3 D4 z
+  a (JumpBwdF z) = Inst D3 D5 z
+  a CallFwd = Inst D3 D6 D0
+  a (Return z) = Inst D3 D7 z
+  a CallBwd = Inst D3 D6 D1
+  a CallBwdR = Inst D3 D6 D2
+  a (FLess z y) = Inst Db y z
+  a (FIsZero z) = Inst Db z z
+  a HaltD = Inst D4 D0 D0
+  a HaltA = Inst D4 D0 D1
+  a HaltB = Inst D4 D0 D2

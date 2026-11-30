@@ -151,7 +151,7 @@ mnemonic = uncurryInst m
   m D4 D0 D2 = Just $ HaltB
   m _ _ _ = Nothing
 
-  -- only failure mode is impossible equal operands so richer error reporting can be punted to parser
+-- only failure mode is impossible equal operands so richer error reporting can be punted to parser
 assemble :: Instruction -> Maybe (InstructionTriple Digit)
 assemble = map a <<< validate
   where

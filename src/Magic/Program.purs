@@ -217,11 +217,22 @@ literal = do
   n <- number
   P.liftMaybe (\_ -> "Value " <> show n <> " out of range [0..11]") $ toEnum n
 
+literal' :: forall m. Monad m => ParserT String m Digit
+literal' = PS.string "r0" $> D0 <|> literal
+
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
-arg p = PSB.space *> PSB.skipSpaces *> p
+arg p = PC.tryRethrow $ PSB.space *> PSB.skipSpaces *> p
 
 op :: forall m a. Monad m => String -> a -> ParserT String m a
 op s c = PS.string s $> c
+
+explicitR0Op :: forall m. Monad m => String -> Instruction -> ParserT String m Instruction
+explicitR0Op name c = do
+  void $ PS.string name
+  PC.optional
+    $ PC.withErrorMessage (arg $ PS.string "r0")
+    $ "Register can only be r0 for operation " <> name
+  pure c
 
 -- NO GENERIC SHENANIGANS
 instruction :: forall m. Monad m => ParserT String m Instruction
@@ -238,3 +249,31 @@ instruction
   <|> op "AInput" AInput <*> arg register
   <|> op "BInput" BInput <*> arg register
   <|> op "SetF" SetF <*> arg register
+  <|> op "SetNF" SetNF <*> arg register
+  <|> op "Rand6" Rand6 <*> arg register
+  <|> op "Rand20" Rand20 <*> arg register
+  <|> numBuildFormats
+  <|> op "Store" Store <*> arg register <*> arg register
+  <|> op "Load" Load <*> arg register <*> arg register
+  <|> op "JumpFwd" JumpFwd <*> arg literal'
+  <|> op "JumpBwd" JumpBwd <*> arg literal'
+  <|> op "JumpFwdNF" JumpFwdNF <*> arg literal'
+  <|> op "JumpBwdNF" JumpBwdNF <*> arg literal'
+  <|> op "JumpFwdF" JumpFwdF <*> arg literal'
+  <|> op "JumpBwdF" JumpBwdF <*> arg literal'
+  <|> explicitR0Op "CallFwd" CallFwd
+  <|> op "Return" Return <*> arg literal'
+  <|> explicitR0Op "CallBwd" CallBwd
+  <|> explicitR0Op "CallBwdR" CallBwdR
+  <|> op "FLess" FLess <*> arg register <*> arg register
+  <|> op "FIsZero" FIsZero <*> arg register
+  <|> op "HaltD" HaltD
+  <|> op "HaltA" HaltA
+  <|> op "HaltB" HaltB
+
+numBuildFormats :: forall m. Monad m => ParserT String m Instruction
+numBuildFormats = PS.string "NumBuild" *> arg
+  ( PS.string "12*" *> map NumBuild literal <*> (PS.string "+" *> literal)
+  <|> NumBuild <$> literal <*> arg literal
+  )
+

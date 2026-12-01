@@ -202,7 +202,11 @@ instance Arbitrary (Instruction Lit Reg) where
     pure $ validateRepresentable x $> x
 
 prettyInstruction :: Instruction Lit Reg -> String
-prettyInstruction = show <<< map fromEnum
+prettyInstruction = show <<< bimap canonical canonical
+
+instance Canonical (Instruction Lit Reg) where
+  canonical = prettyInstruction
+  parse = instruction
 
 lines :: forall f. Foldable f => f String -> String
 lines = intercalate "\n"

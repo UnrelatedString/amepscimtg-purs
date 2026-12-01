@@ -3,7 +3,6 @@ module Magic.Program
   , InstructionTriple (Inst)
   , Reg (Reg)
   , Lit (Lit)
-  , Lit' (Lit')
   , Instruction (..)
   , decimals
   , prettyInstruction
@@ -18,6 +17,7 @@ import Prelude
 import Control.Alternative ((<|>))
 import Control.Monad.Loops (untilJust)
 import Data.Array as Array
+import Data.Bifunctor (class Bifunctor, bimap)
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, intercalate)
@@ -30,11 +30,12 @@ import Parsing.Combinators as PC
 import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
+import Safe.Coerce (coerce)
 import Test.QuickCheck.Arbitrary (class Arbitrary, genericArbitrary)
 
 class Canonical a where
   canonical :: a -> String
-  parse :: forall m. ParserT String m a
+  parse :: forall m. Monad m => ParserT String m a
 
 data Digit
   = D0
@@ -107,111 +108,94 @@ instance Canonical (InstructionTriple Digit) where
   canonical = decimals
   parse = instructionTriple
 
-newtype Reg a = Reg a
-derive instance Generic (Reg a) _
-derive newtype instance Eq a => Eq (Reg a)
-derive newtype instance Ord a => Ord (Reg a)
-derive newtype instance Bounded a => Bounded (Reg a)
-derive newtype instance Enum a => Enum (Reg a)
-derive newtype instance BoundedEnum a => BoundedEnum (Reg a)
-derive newtype instance Arbitrary a => Arbitrary (Reg a)
+newtype Reg = Reg Digit
+derive instance Generic Reg _
+derive newtype instance Eq Reg
+derive newtype instance Ord Reg
+derive newtype instance Bounded Reg
+derive newtype instance Enum Reg
+derive newtype instance BoundedEnum Reg
+derive newtype instance Arbitrary Reg
 
-instance Show a => Show (Reg a) where
+instance Show Reg where
   show = genericShow
 
-instance Canonical (Reg Digit) where
+instance Canonical Reg where
   canonical (Reg d) = "r" <> canonical d
   parse = register
 
-newtype Lit a = Lit a
-derive instance Generic (Lit a) _
-derive newtype instance Eq a => Eq (Lit a)
-derive newtype instance Ord a => Ord (Lit a)
-derive newtype instance Bounded a => Bounded (Lit a)
-derive newtype instance Enum a => Enum (Lit a)
-derive newtype instance BoundedEnum a => BoundedEnum (Lit a)
-derive newtype instance Arbitrary a => Arbitrary (Lit a)
+newtype Lit = Lit Digit
+derive instance Generic Lit _
+derive newtype instance Eq Lit
+derive newtype instance Ord Lit
+derive newtype instance Bounded Lit
+derive newtype instance Enum Lit
+derive newtype instance BoundedEnum Lit
+derive newtype instance Arbitrary Lit
 
-instance Show a => Show (Lit a) where
+instance Show Lit where
   show = genericShow
 
-instance Canonical (Lit Digit) where
+instance Canonical Lit where
   canonical (Lit d) = canonical d
   parse = literal
 
-newtype Lit' a = Lit' a
-derive instance Generic (Lit' a) _
-derive newtype instance Eq a => Eq (Lit' a)
-derive newtype instance Ord a => Ord (Lit' a)
-derive newtype instance Bounded a => Bounded (Lit' a)
-derive newtype instance Enum a => Enum (Lit' a)
-derive newtype instance BoundedEnum a => BoundedEnum (Lit' a)
-derive newtype instance Arbitrary a => Arbitrary (Lit' a)
-
-instance Show a => Show (Lit' a) where
-  show = genericShow
-
-instance Canonical (Lit Digit) where
-  canonical (Lit D0) = "0'"
-  canonical (Lit d) = canonical d
-  parse = literal'
-
 -- TODO: extended instruction set from https://cyh31.neocities.org/amepscimtg/explanation ?
-data Instruction a
-  = Set a a
-  | Zero a
-  | Add a a
-  | Add1 a
-  | Halve a
-  | SubCond a a
-  | Sub1Cond a
-  | Mult a a
-  | DivCeil a a
-  | AInput a
-  | BInput a
-  | SetF a
-  | SetNF a
-  | Rand6 a
-  | Rand20 a
-  | NumBuild a a
-  | Store a a
-  | Load a a
-  | JumpFwd a
-  | JumpBwd a
-  | JumpFwdNF a
-  | JumpBwdNF a
-  | JumpFwdF a
-  | JumpBwdF a
+data Instruction l r
+  = Set r r
+  | Zero r
+  | Add r r
+  | Add1 r
+  | Halve r
+  | SubCond r r
+  | Sub1Cond r
+  | Mult r r
+  | DivCeil r r
+  | AInput r
+  | BInput r
+  | SetF r
+  | SetNF r
+  | Rand6 r
+  | Rand20 r
+  | NumBuild l l
+  | Store r r
+  | Load r r
+  | JumpFwd l
+  | JumpBwd l
+  | JumpFwdNF l
+  | JumpBwdNF l
+  | JumpFwdF l
+  | JumpBwdF l
   | CallFwd
-  | Return a
+  | Return l
   | CallBwd
   | CallBwdR
-  | FLess a a
-  | FIsZero a
+  | FLess r r
+  | FIsZero r
   | HaltD
   | HaltA
   | HaltB
 
-derive instance Generic (Instruction a) _
-derive instance Functor Instruction
-derive instance (Eq a) => Eq (Instruction a)
+derive instance Generic (Instruction l r) _
+derive instance Functor (Instruction l)
+derive instance (Eq l, Eq r) => Eq (Instruction l r)
 
-instance Show a => Show (Instruction a) where
+instance (Show l, Show r) => Show (Instruction l r) where
   show = genericShow
 
-instance Arbitrary (Instruction Digit) where
+instance Arbitrary (Instruction Lit Reg) where
   arbitrary = untilJust do
     x <- genericArbitrary
     pure $ validateRepresentable x $> x
 
-prettyInstruction :: Instruction Digit -> String
+prettyInstruction :: Instruction Lit Reg -> String
 prettyInstruction = show <<< map fromEnum
 
 lines :: forall f. Foldable f => f String -> String
 lines = intercalate "\n"
 
-mnemonic :: InstructionTriple Digit -> Maybe (Instruction Digit)
-mnemonic = uncurryInst m
+mnemonic :: InstructionTriple Digit -> Maybe (Instruction Lit Reg)
+mnemonic = coerce <<< uncurryInst m
   where
   m D5 y z
     | y /= z = Just $ Set y z
@@ -252,16 +236,16 @@ mnemonic = uncurryInst m
   m _ _ _ = Nothing
 
 -- only failure mode is impossible equal operands so richer error reporting can be punted to parser
-validateRepresentable :: Instruction Digit -> Maybe (Instruction Digit)
+validateRepresentable :: forall l r. Eq r => Instruction l r -> Maybe (Instruction l r)
 validateRepresentable (Set y z) | y == z = Nothing
 validateRepresentable (SubCond y z) | y == z = Nothing
 validateRepresentable (FLess z y) | y == z = Nothing
 validateRepresentable i = Just i
 
-assemble :: Instruction Digit -> Maybe (InstructionTriple Digit)
-assemble = map a <<< validateRepresentable
+assemble :: Instruction Lit Reg -> Maybe (InstructionTriple Digit)
+assemble = map (coerce a) <<< validateRepresentable
   where
-  a :: Instruction Digit -> InstructionTriple Digit
+  a :: Instruction Digit Digit -> InstructionTriple Digit
   a (Set y z) = Inst D5 y z
   a (Zero y) = Inst D5 y y
   a (Add y z) = Inst D0 y z
@@ -299,7 +283,7 @@ assemble = map a <<< validateRepresentable
 number :: forall m. ParserT String m Int
 number = flip PC.chainl1 (pure $ (+) <$> (10 * _)) $ ((_ - 48) <<< fromEnum) <$> PSB.digit
 
-register :: forall m. Monad m => ParserT String m (Reg Digit)
+register :: forall m. Monad m => ParserT String m Reg
 register = do
   void $ PS.char 'r'
   n <- number
@@ -310,11 +294,11 @@ value = do
   n <- number
   P.liftMaybe (\_ -> "Value " <> show n <> " out of range [0..11]") $ toEnum n
 
-literal :: forall m. Monad m => ParserT String m (Lit Digit)
+literal :: forall m. Monad m => ParserT String m Lit
 literal = Lit <$> value
 
-literal' :: forall m. Monad m => ParserT String m (Lit' Digit)
-literal' = PS.string "r0" $> Lit' D0 <|> literal <* optional (PS.string "'")
+literal' :: forall m. Monad m => ParserT String m Lit
+literal' = PS.string "r0" $> Lit D0 <|> literal <* PC.optional (PS.string "'")
 
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
 arg p = PC.tryRethrow $ PC.skipMany1 PSB.space *> p
@@ -322,7 +306,7 @@ arg p = PC.tryRethrow $ PC.skipMany1 PSB.space *> p
 op :: forall m a. Monad m => String -> a -> ParserT String m a
 op s c = PS.string s $> c
 
-explicitR0Op :: forall m a. Monad m => String -> Instruction a -> ParserT String m (Instruction a)
+explicitR0Op :: forall m l r. Monad m => String -> Instruction l r -> ParserT String m (Instruction l r)
 explicitR0Op name c = do
   void $ PS.string name
   PC.optional
@@ -331,7 +315,7 @@ explicitR0Op name c = do
   pure c
 
 -- NO GENERIC SHENANIGANS
-instruction :: forall m. Monad m => ParserT String m (Instruction Digit)
+instruction :: forall m. Monad m => ParserT String m (Instruction Lit Reg)
 instruction
   =   op "Set" Set <*> arg register <*> arg register
   <|> op "Zero" Zero <*> arg register
@@ -368,16 +352,16 @@ instruction
   <|> op "HaltB" HaltB
   <|> rawInstruction
 
-forall m. Monad m => ParserT String m (InstructionTriple Digit)
+instructionTriple :: forall m. Monad m => ParserT String m (InstructionTriple Digit)
 instructionTriple = Inst <$> arg value <*> arg value <*> arg value
 
-rawInstruction :: forall m. Monad m => ParserT String m (Instruction Digit)
+rawInstruction :: forall m. Monad m => ParserT String m (Instruction Lit Reg)
 rawInstruction = instructionTriple >>=
   \inst -> P.liftMaybe
     (\_ -> "Invalid instruction " <> decimals inst)
     $ mnemonic inst
 
-numBuildFormats :: forall m. Monad m => ParserT String m (Instruction Digit)
+numBuildFormats :: forall m. Monad m => ParserT String m (Instruction Lit Reg)
 numBuildFormats = PS.string "NumBuild" *> arg
   ( PS.string "12*" *> map NumBuild literal <*> (PS.string "+" *> literal)
   <|> NumBuild <$> literal <*> arg literal
@@ -392,7 +376,7 @@ comment
 type SpannedInstruction =
   { begin :: Position
   , end :: Position
-  , i :: Instruction Digit
+  , i :: Instruction Lit Reg
   }
 
 spannedInstruction :: forall m. Monad m => ParserT String m SpannedInstruction

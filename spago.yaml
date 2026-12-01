@@ -9,6 +9,7 @@ package:
     - foldable-traversable
     - halogen
     - halogen-css
+    - parsing
     - transformers
     - web-html
   test:

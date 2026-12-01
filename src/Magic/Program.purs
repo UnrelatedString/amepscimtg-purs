@@ -2,17 +2,24 @@ module Magic.Program
   ( Digit (..)
   , InstructionTriple (Inst)
   , Instruction (..)
+  , decimals
   , mnemonic
+  , assemble
   ) where
 
 import Prelude
 
-import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum)
+import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
-import Data.Foldable (class Foldable, intercalate)
+import Data.Foldable (class Foldable, foldl, intercalate)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe (..))
 import Data.Show.Generic (genericShow)
+import Parsing (ParserT)
+import Parsing as P
+import Parsing.Combinators as PC
+import Parsing.String as PS
+import Parsing.String.Basic as PSB
 
 data Digit
   = D0
@@ -194,3 +201,17 @@ assemble = map a <<< validate
   a HaltD = Inst D4 D0 D0
   a HaltA = Inst D4 D0 D1
   a HaltB = Inst D4 D0 D2
+
+number :: forall m. ParserT String m Int
+number = foldl ((+) <$> (10 * _)) 0 <$> map ((_ - 48) <<< fromEnum) <$> PC.many1 PSB.digit
+
+register :: forall m. Monad m => ParserT String m Digit
+register = do
+  void $ PS.char 'r'
+  n <- number
+  P.liftMaybe (\_ -> "Register " <> show n <> " out of range [0..11]") $ toEnum n
+
+literal :: forall m. Monad m => ParserT String m Digit
+literal = do
+  n <- number
+  P.liftMaybe (\_ -> "Value " <> show n <> " out of range [0..11]") $ toEnum n

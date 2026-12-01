@@ -327,7 +327,7 @@ literal' :: forall m. Monad m => ParserT String m Lit
 literal' = PS.string "r0" $> Lit D0 <|> literal <* PC.optional (PS.string "'")
 
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
-arg p = PC.tryRethrow $ PC.skipMany1 PSB.space *> p
+arg p = PC.try $ PC.skipMany1 PSB.space *> p
 
 op :: forall m a. Monad m => String -> a -> ParserT String m a
 op s c = PS.string s $> c
@@ -343,10 +343,12 @@ explicitR0Op name c = do
 -- NO GENERIC SHENANIGANS
 instruction :: forall m. Monad m => ParserT String m (Instruction Lit Reg)
 instruction
-  =   op "Set" Set <*> arg register <*> arg register
+  =   op "SetF" SetF <*> arg register
+  <|> op "SetNF" SetNF <*> arg register
+  <|> op "Set" Set <*> arg register <*> arg register
   <|> op "Zero" Zero <*> arg register
-  <|> op "Add" Add <*> arg register <*> arg register
   <|> op "Add1" Add1 <*> arg register
+  <|> op "Add" Add <*> arg register <*> arg register
   <|> op "Halve" Halve <*> arg register
   <|> op "SubCond" SubCond <*> arg register <*> arg register
   <|> op "Sub1Cond" Sub1Cond <*> arg register
@@ -354,23 +356,21 @@ instruction
   <|> op "DivCeil" DivCeil <*> arg register <*> arg register
   <|> op "AInput" AInput <*> arg register
   <|> op "BInput" BInput <*> arg register
-  <|> op "SetF" SetF <*> arg register
-  <|> op "SetNF" SetNF <*> arg register
   <|> op "Rand6" Rand6 <*> arg register
   <|> op "Rand20" Rand20 <*> arg register
   <|> numBuildFormats
   <|> op "Store" Store <*> arg register <*> arg register
   <|> op "Load" Load <*> arg register <*> arg register
-  <|> op "JumpFwd" JumpFwd <*> arg literal'
-  <|> op "JumpBwd" JumpBwd <*> arg literal'
   <|> op "JumpFwdNF" JumpFwdNF <*> arg literal'
   <|> op "JumpBwdNF" JumpBwdNF <*> arg literal'
   <|> op "JumpFwdF" JumpFwdF <*> arg literal'
   <|> op "JumpBwdF" JumpBwdF <*> arg literal'
+  <|> op "JumpFwd" JumpFwd <*> arg literal'
+  <|> op "JumpBwd" JumpBwd <*> arg literal'
   <|> explicitR0Op "CallFwd" CallFwd
   <|> op "Return" Return <*> arg literal'
-  <|> explicitR0Op "CallBwd" CallBwd
   <|> explicitR0Op "CallBwdR" CallBwdR
+  <|> explicitR0Op "CallBwd" CallBwd
   <|> op "FLess" FLess <*> arg register <*> arg register
   <|> op "FIsZero" FIsZero <*> arg register
   <|> op "HaltD" HaltD

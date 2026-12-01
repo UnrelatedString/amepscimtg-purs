@@ -1,6 +1,9 @@
 module Magic.Program
   ( Digit (..)
   , InstructionTriple (Inst)
+  , Reg (Reg)
+  , Lit (Lit)
+  , Lit' (Lit')
   , Instruction (..)
   , decimals
   , prettyInstruction
@@ -28,6 +31,10 @@ import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
 import Test.QuickCheck.Arbitrary (class Arbitrary, genericArbitrary)
+
+class Canonical a where
+  canonical :: a -> String
+  parse :: forall m. ParserT String m a
 
 data Digit
   = D0
@@ -68,6 +75,10 @@ instance Arbitrary Digit where
 decimal :: Digit -> String
 decimal = fromEnum >>> show
 
+instance Canonical Digit where
+  canonical = decimal
+  parse = value
+
 data InstructionTriple a = Inst a a a
 derive instance Generic (InstructionTriple a) _
 derive instance Functor InstructionTriple
@@ -91,6 +102,59 @@ uncurryInst f (Inst x y z) = f x y z
 
 decimals :: InstructionTriple Digit -> String
 decimals = intercalate " " <<< map decimal
+
+instance Canonical (InstructionTriple Digit) where
+  canonical = decimals
+  parse = instructionTriple
+
+newtype Reg a = Reg a
+derive instance Generic (Reg a) _
+derive newtype instance Eq a => Eq (Reg a)
+derive newtype instance Ord a => Ord (Reg a)
+derive newtype instance Bounded a => Bounded (Reg a)
+derive newtype instance Enum a => Enum (Reg a)
+derive newtype instance BoundedEnum a => BoundedEnum (Reg a)
+derive newtype instance Arbitrary a => Arbitrary (Reg a)
+
+instance Show a => Show (Reg a) where
+  show = genericShow
+
+instance Canonical (Reg Digit) where
+  canonical (Reg d) = "r" <> canonical d
+  parse = register
+
+newtype Lit a = Lit a
+derive instance Generic (Lit a) _
+derive newtype instance Eq a => Eq (Lit a)
+derive newtype instance Ord a => Ord (Lit a)
+derive newtype instance Bounded a => Bounded (Lit a)
+derive newtype instance Enum a => Enum (Lit a)
+derive newtype instance BoundedEnum a => BoundedEnum (Lit a)
+derive newtype instance Arbitrary a => Arbitrary (Lit a)
+
+instance Show a => Show (Lit a) where
+  show = genericShow
+
+instance Canonical (Lit Digit) where
+  canonical (Lit d) = canonical d
+  parse = literal
+
+newtype Lit' a = Lit' a
+derive instance Generic (Lit' a) _
+derive newtype instance Eq a => Eq (Lit' a)
+derive newtype instance Ord a => Ord (Lit' a)
+derive newtype instance Bounded a => Bounded (Lit' a)
+derive newtype instance Enum a => Enum (Lit' a)
+derive newtype instance BoundedEnum a => BoundedEnum (Lit' a)
+derive newtype instance Arbitrary a => Arbitrary (Lit' a)
+
+instance Show a => Show (Lit' a) where
+  show = genericShow
+
+instance Canonical (Lit Digit) where
+  canonical (Lit D0) = "0'"
+  canonical (Lit d) = canonical d
+  parse = literal'
 
 -- TODO: extended instruction set from https://cyh31.neocities.org/amepscimtg/explanation ?
 data Instruction a
@@ -235,19 +299,22 @@ assemble = map a <<< validateRepresentable
 number :: forall m. ParserT String m Int
 number = flip PC.chainl1 (pure $ (+) <$> (10 * _)) $ ((_ - 48) <<< fromEnum) <$> PSB.digit
 
-register :: forall m. Monad m => ParserT String m Digit
+register :: forall m. Monad m => ParserT String m (Reg Digit)
 register = do
   void $ PS.char 'r'
   n <- number
   P.liftMaybe (\_ -> "Register " <> show n <> " out of range [0..11]") $ toEnum n
 
-literal :: forall m. Monad m => ParserT String m Digit
-literal = do
+value :: forall m. Monad m => ParserT String m Digit
+value = do
   n <- number
   P.liftMaybe (\_ -> "Value " <> show n <> " out of range [0..11]") $ toEnum n
 
-literal' :: forall m. Monad m => ParserT String m Digit
-literal' = PS.string "r0" $> D0 <|> literal
+literal :: forall m. Monad m => ParserT String m (Lit Digit)
+literal = Lit <$> value
+
+literal' :: forall m. Monad m => ParserT String m (Lit' Digit)
+literal' = PS.string "r0" $> Lit' D0 <|> literal <* optional (PS.string "'")
 
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
 arg p = PC.tryRethrow $ PC.skipMany1 PSB.space *> p
@@ -301,8 +368,11 @@ instruction
   <|> op "HaltB" HaltB
   <|> rawInstruction
 
+forall m. Monad m => ParserT String m (InstructionTriple Digit)
+instructionTriple = Inst <$> arg value <*> arg value <*> arg value
+
 rawInstruction :: forall m. Monad m => ParserT String m (Instruction Digit)
-rawInstruction = Inst <$> arg literal <*> arg literal <*> arg literal >>=
+rawInstruction = instructionTriple >>=
   \inst -> P.liftMaybe
     (\_ -> "Invalid instruction " <> decimals inst)
     $ mnemonic inst

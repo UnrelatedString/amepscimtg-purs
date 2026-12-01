@@ -9,6 +9,7 @@ module Magic.Program
 
 import Prelude
 
+import Control.Alternative ((<|>))
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, foldl, intercalate)
@@ -215,3 +216,13 @@ literal :: forall m. Monad m => ParserT String m Digit
 literal = do
   n <- number
   P.liftMaybe (\_ -> "Value " <> show n <> " out of range [0..11]") $ toEnum n
+
+arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
+arg p = PSB.space *> PSB.skipSpaces *> p
+
+-- NO GENERIC SHENANIGANS
+instruction :: forall m. Monad m => ParserT String m Instruction
+instruction
+  =   PS.string "Set" $> Set <*> arg register <*> arg register
+  <|> PS.string "Zero" $> Zero <*> arg register
+  <|> PS.string "Add" $> Add <*> arg register <*> arg register

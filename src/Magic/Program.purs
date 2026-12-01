@@ -220,9 +220,21 @@ literal = do
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
 arg p = PSB.space *> PSB.skipSpaces *> p
 
+op :: forall m a. Monad m => String -> a -> ParserT String m a
+op s c = PS.string s $> c
+
 -- NO GENERIC SHENANIGANS
 instruction :: forall m. Monad m => ParserT String m Instruction
 instruction
-  =   PS.string "Set" $> Set <*> arg register <*> arg register
-  <|> PS.string "Zero" $> Zero <*> arg register
-  <|> PS.string "Add" $> Add <*> arg register <*> arg register
+  =   op "Set" Set <*> arg register <*> arg register
+  <|> op "Zero" Zero <*> arg register
+  <|> op "Add" Add <*> arg register <*> arg register
+  <|> op "Add1" Add1 <*> arg register
+  <|> op "Halve" Halve <*> arg register
+  <|> op "SubCond" SubCond <*> arg register <*> arg register
+  <|> op "Sub1Cond" Sub1Cond <*> arg register
+  <|> op "Mult" Mult <*> arg register <*> arg register
+  <|> op "DivCeil" DivCeil <*> arg register <*> arg register
+  <|> op "AInput" AInput <*> arg register
+  <|> op "BInput" BInput <*> arg register
+  <|> op "SetF" SetF <*> arg register

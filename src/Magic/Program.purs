@@ -191,23 +191,27 @@ instance Arbitrary (Instruction Lit Reg) where
     pure $ validateRepresentable x $> x
 
 prettyInstruction :: Instruction Lit Reg -> String
-prettyInstruction = canonical <<< Rep.from
+prettyInstruction = hemicanonical <<< Rep.from
 
-instance Canonical x => Canonical (Rep.Argument x) where
-  canonical x = " " <> coerce canonical x
+-- what the FUCK am i DOING
+class Hemicanonical x where
+  hemicanonical :: x -> String
 
-instance (Canonical x, IsSymbol s) => Canonical (Rep.Constructor s x) where
-  canonical x = reflectSymbol (Proxy@s) <> coerce canonical x
+instance Canonical x => Hemicanonical (Rep.Argument x) where
+  hemicanonical (Rep.Argument x) = " " <> canonical x
 
-instance (Canonical x, Canonical y) => Canonical (Rep.Sum x y) where
-  canonical (Rep.Inl x) = canonical x
-  canonical (Rep.Inr y) = canonical y
+instance (Hemicanonical x, IsSymbol s) => Hemicanonical (Rep.Constructor s x) where
+  hemicanonical (Rep.Constructor x) = reflectSymbol (Proxy@s) <> hemicanonical x
 
-instance (Canonical x, Canonical y) => Canonical (Rep.Product x y) where
-  canonical (Rep.Product x y) = canonical x <> " " <> canonical y
+instance (Hemicanonical x, Hemicanonical y) => Hemicanonical (Rep.Sum x y) where
+  hemicanonical (Rep.Inl x) = hemicanonical x
+  hemicanonical (Rep.Inr y) = hemicanonical y
 
-instance Canonical Rep.NoArguments where
-  canonical _ = ""
+instance (Hemicanonical x, Hemicanonical y) => Hemicanonical (Rep.Product x y) where
+  hemicanonical (Rep.Product x y) = hemicanonical x <> " " <> hemicanonical y
+
+instance Hemicanonical Rep.NoArguments where
+  hemicanonical _ = ""
 
 instance Canonical (Instruction Lit Reg) where
   canonical = prettyInstruction

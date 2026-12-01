@@ -5,6 +5,7 @@ module Magic.Program
   , decimals
   , mnemonic
   , assemble
+  , program
   ) where
 
 import Prelude
@@ -19,6 +20,7 @@ import Data.Show.Generic (genericShow)
 import Parsing (ParserT)
 import Parsing as P
 import Parsing.Combinators as PC
+import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
 
@@ -221,7 +223,7 @@ literal' :: forall m. Monad m => ParserT String m Digit
 literal' = PS.string "r0" $> D0 <|> literal
 
 arg :: forall m a. Monad m => ParserT String m a -> ParserT String m a
-arg p = PC.tryRethrow $ PSB.space *> PSB.skipSpaces *> p
+arg p = PC.tryRethrow $ PC.skipMany1 PSB.space *> p
 
 op :: forall m a. Monad m => String -> a -> ParserT String m a
 op s c = PS.string s $> c
@@ -270,10 +272,13 @@ instruction
   <|> op "HaltD" HaltD
   <|> op "HaltA" HaltA
   <|> op "HaltB" HaltB
-  <|> (Inst <$> arg literal <*> arg literal <*> arg literal >>= \inst -> P.liftMaybe
+  <|> rawInstruction
+
+rawInstruction :: forall m. Monad m => ParserT String m Instruction
+rawInstruction = Inst <$> arg literal <*> arg literal <*> arg literal >>=
+  \inst -> P.liftMaybe
     (\_ -> "Invalid instruction " <> decimals inst)
     $ mnemonic inst
-    )
 
 numBuildFormats :: forall m. Monad m => ParserT String m Instruction
 numBuildFormats = PS.string "NumBuild" *> arg
@@ -281,3 +286,13 @@ numBuildFormats = PS.string "NumBuild" *> arg
   <|> NumBuild <$> literal <*> arg literal
   )
 
+comment :: forall m. Monad m => ParserT String m Unit
+comment
+  =   (PS.string "//" <|> PS.string "--") *> PC.skipMany (PS.satisfy (_ /= '\n'))
+  <|> PS.string "/*" *> void (PCA.manyTill_ PS.anyCodePoint $ PS.string "*/")
+  <|> PS.string "{-" *> void (PCA.manyTill_ PS.anyCodePoint $ PS.string "-}")
+
+program :: forall m. Monad m => ParserT String m (Array Instruction)
+program = PC.skipMany nonCode *> PCA.many (instruction <* (PC.skipMany1 nonCode <|> PS.eof))
+  where
+  nonCode = void PSB.space <|> comment

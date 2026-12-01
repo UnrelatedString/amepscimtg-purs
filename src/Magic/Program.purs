@@ -4,6 +4,7 @@ module Magic.Program
   , Instruction (..)
   , decimals
   , prettyInstruction
+  , lines
   , mnemonic
   , assemble
   , program
@@ -140,6 +141,9 @@ instance Arbitrary (Instruction Digit) where
 
 prettyInstruction :: Instruction Digit -> String
 prettyInstruction = show <<< map fromEnum
+
+lines :: forall f. Foldable f => f String -> String
+lines = intercalate "\n"
 
 mnemonic :: InstructionTriple Digit -> Maybe (Instruction Digit)
 mnemonic = uncurryInst m

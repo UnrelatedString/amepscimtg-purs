@@ -9,6 +9,7 @@ package:
     - foldable-traversable
     - halogen
     - halogen-css
+    - monad-loops
     - parsing
     - quickcheck
     - transformers

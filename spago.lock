@@ -11,6 +11,7 @@
             "foldable-traversable",
             "halogen",
             "halogen-css",
+            "monad-loops",
             "parsing",
             {
               "prelude": ">=6.0.2 <7.0.0"
@@ -1447,6 +1448,18 @@
         "newtype",
         "prelude",
         "transformers",
+        "tuples"
+      ]
+    },
+    "monad-loops": {
+      "type": "registry",
+      "version": "0.5.0",
+      "integrity": "sha256-lapYpmJ2M2vRJezlCOF/AJ4iFGMJysCYShcq1w7JfXQ=",
+      "dependencies": [
+        "lists",
+        "maybe",
+        "prelude",
+        "tailrec",
         "tuples"
       ]
     },

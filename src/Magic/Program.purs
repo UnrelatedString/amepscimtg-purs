@@ -12,6 +12,7 @@ module Magic.Program
 import Prelude
 
 import Control.Alternative ((<|>))
+import Control.Monad.Loops (untilJust)
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, intercalate)
@@ -24,6 +25,7 @@ import Parsing.Combinators as PC
 import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
+import Test.QuickCheck.Arbitrary (class Arbitrary, genericArbitrary)
 
 data Digit
   = D0
@@ -58,6 +60,9 @@ instance BoundedEnum Digit where
   toEnum = genericToEnum
   fromEnum = genericFromEnum
 
+instance Arbitrary Digit where
+  arbitrary = genericArbitrary
+
 decimal :: Digit -> String
 decimal = fromEnum >>> show
 
@@ -73,6 +78,11 @@ instance Foldable InstructionTriple where
   foldr f b (Inst x y z) = f x $ f y $ f z b
   foldl f b (Inst x y z) = f (f (f b x) y) z
   foldMap f (Inst x y z) = f x <> f y <> f z
+
+instance Arbitrary (InstructionTriple Digit) where
+  arbitrary = untilJust do
+    x <- genericArbitrary
+    pure $ mnemonic x $> x
 
 uncurryInst :: forall a b. (a -> a -> a -> b) -> InstructionTriple a -> b
 uncurryInst f (Inst x y z) = f x y z
@@ -122,6 +132,11 @@ derive instance (Eq a) => Eq (Instruction a)
 
 instance Show a => Show (Instruction a) where
   show = genericShow
+
+instance Arbitrary (Instruction Digit) where
+  arbitrary = untilJust do
+    x <- genericArbitrary
+    pure $ validateRepresentable x $> x
 
 prettyInstruction :: Instruction Digit -> String
 prettyInstruction = show <<< map fromEnum

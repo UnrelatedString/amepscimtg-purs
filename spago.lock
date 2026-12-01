@@ -15,6 +15,7 @@
             {
               "prelude": ">=6.0.2 <7.0.0"
             },
+            "quickcheck",
             "transformers",
             "web-html"
           ]

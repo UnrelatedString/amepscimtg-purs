@@ -21,6 +21,7 @@ import Data.Bifunctor (class Bifunctor, bimap)
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, intercalate)
+import Data.Function (on)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe (..))
 import Data.Show.Generic (genericShow)
@@ -31,6 +32,7 @@ import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
 import Safe.Coerce (coerce)
+import Unsafe.Coerce (unsafeCoerce)
 import Test.QuickCheck.Arbitrary (class Arbitrary, genericArbitrary)
 
 class Canonical a where
@@ -179,6 +181,17 @@ data Instruction l r
 derive instance Generic (Instruction l r) _
 derive instance Functor (Instruction l)
 derive instance (Eq l, Eq r) => Eq (Instruction l r)
+
+instance Bifunctor Instruction where
+  bimap f _ (NumBuild y z) = (NumBuild `on` f) y z
+  bimap f _ (JumpFwd z) = JumpFwd $ f z
+  bimap f _ (JumpBwd z) = JumpBwd $ f z
+  bimap f _ (JumpFwdNF z) = JumpFwdNF $ f z
+  bimap f _ (JumpBwdNF z) = JumpBwdNF $ f z
+  bimap f _ (JumpFwdF z) = JumpFwdF $ f z
+  bimap f _ (JumpBwdF z) = JumpBwdF $ f z
+  bimap f _ (Return z) = Return $ f z
+  bimap _ g i = unsafeCoerce $ map g i
 
 instance (Show l, Show r) => Show (Instruction l r) where
   show = genericShow

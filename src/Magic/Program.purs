@@ -270,6 +270,10 @@ instruction
   <|> op "HaltD" HaltD
   <|> op "HaltA" HaltA
   <|> op "HaltB" HaltB
+  <|> (Inst <$> arg literal <*> arg literal <*> arg literal >>= \inst -> P.liftMaybe
+    (\_ -> "Invalid instruction " <> decimals inst)
+    $ mnemonic inst
+    )
 
 numBuildFormats :: forall m. Monad m => ParserT String m Instruction
 numBuildFormats = PS.string "NumBuild" *> arg

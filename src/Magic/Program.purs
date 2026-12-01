@@ -208,7 +208,7 @@ instance (Hemicanonical x, Hemicanonical y) => Hemicanonical (Rep.Sum x y) where
   hemicanonical (Rep.Inr y) = hemicanonical y
 
 instance (Hemicanonical x, Hemicanonical y) => Hemicanonical (Rep.Product x y) where
-  hemicanonical (Rep.Product x y) = hemicanonical x <> " " <> hemicanonical y
+  hemicanonical (Rep.Product x y) = hemicanonical x <> hemicanonical y
 
 instance Hemicanonical Rep.NoArguments where
   hemicanonical _ = ""

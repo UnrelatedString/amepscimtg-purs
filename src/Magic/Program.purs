@@ -13,7 +13,7 @@ import Prelude
 import Control.Alternative ((<|>))
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
-import Data.Foldable (class Foldable, foldl, intercalate)
+import Data.Foldable (class Foldable, intercalate)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe (..))
 import Data.Show.Generic (genericShow)
@@ -206,7 +206,7 @@ assemble = map a <<< validate
   a HaltB = Inst D4 D0 D2
 
 number :: forall m. ParserT String m Int
-number = foldl ((+) <$> (10 * _)) 0 <$> map ((_ - 48) <<< fromEnum) <$> PC.many1 PSB.digit
+number = flip PC.chainl1 (pure $ (+) <$> (10 * _)) $ ((_ - 48) <<< fromEnum) <$> PSB.digit
 
 register :: forall m. Monad m => ParserT String m Digit
 register = do

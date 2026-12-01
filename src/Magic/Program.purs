@@ -335,6 +335,6 @@ spannedInstruction = do
   pure {begin, end, i}
 
 program :: forall m. Monad m => ParserT String m (Array SpannedInstruction)
-program = PC.skipMany nonCode *> PCA.many (spannedInstruction <* (PC.skipMany1 nonCode <|> PS.eof))
+program = PC.skipMany nonCode *> PCA.many (spannedInstruction <* (PC.skipMany1 nonCode <|> PC.lookAhead PS.eof)) <* PS.eof
   where
   nonCode = void PSB.space <|> comment

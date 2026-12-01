@@ -17,14 +17,15 @@ import Prelude
 import Control.Alternative ((<|>))
 import Control.Monad.Loops (untilJust)
 import Data.Array as Array
-import Data.Bifunctor (class Bifunctor, bimap)
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, intercalate)
 import Data.Function (on)
 import Data.Generic.Rep (class Generic)
+import Data.Generic.Rep as Rep
 import Data.Maybe (Maybe (..))
 import Data.Show.Generic (genericShow)
+import Data.Symbol (class IsSymbol, reflectSymbol)
 import Parsing (ParserT, Position)
 import Parsing as P
 import Parsing.Combinators as PC
@@ -32,8 +33,8 @@ import Parsing.Combinators.Array as PCA
 import Parsing.String as PS
 import Parsing.String.Basic as PSB
 import Safe.Coerce (coerce)
-import Unsafe.Coerce (unsafeCoerce)
 import Test.QuickCheck.Arbitrary (class Arbitrary, genericArbitrary)
+import Type.Proxy (Proxy (..))
 
 class Canonical a where
   canonical :: a -> String
@@ -179,19 +180,7 @@ data Instruction l r
   | HaltB
 
 derive instance Generic (Instruction l r) _
-derive instance Functor (Instruction l)
 derive instance (Eq l, Eq r) => Eq (Instruction l r)
-
-instance Bifunctor Instruction where
-  bimap f _ (NumBuild y z) = (NumBuild `on` f) y z
-  bimap f _ (JumpFwd z) = JumpFwd $ f z
-  bimap f _ (JumpBwd z) = JumpBwd $ f z
-  bimap f _ (JumpFwdNF z) = JumpFwdNF $ f z
-  bimap f _ (JumpBwdNF z) = JumpBwdNF $ f z
-  bimap f _ (JumpFwdF z) = JumpFwdF $ f z
-  bimap f _ (JumpBwdF z) = JumpBwdF $ f z
-  bimap f _ (Return z) = Return $ f z
-  bimap _ g i = unsafeCoerce $ map g i
 
 instance (Show l, Show r) => Show (Instruction l r) where
   show = genericShow
@@ -202,7 +191,23 @@ instance Arbitrary (Instruction Lit Reg) where
     pure $ validateRepresentable x $> x
 
 prettyInstruction :: Instruction Lit Reg -> String
-prettyInstruction = show <<< bimap canonical canonical
+prettyInstruction = canonical <<< Rep.from
+
+instance Canonical x => Canonical (Rep.Argument x) where
+  canonical x = " " <> coerce canonical x
+
+instance (Canonical x, IsSymbol s) => Canonical (Rep.Constructor s x) where
+  canonical x = reflectSymbol (Proxy@s) <> coerce canonical x
+
+instance (Canonical x, Canonical y) => Canonical (Rep.Sum x y) where
+  canonical (Rep.Inl x) = canonical x
+  canonical (Rep.Inr y) = canonical y
+
+instance (Canonical x, Canonical y) => Canonical (Rep.Product x y) where
+  canonical (Rep.Product x y) = canonical x <> " " <> canonical y
+
+instance Canonical Rep.NoArguments where
+  canonical _ = ""
 
 instance Canonical (Instruction Lit Reg) where
   canonical = prettyInstruction

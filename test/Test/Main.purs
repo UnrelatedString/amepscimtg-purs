@@ -36,4 +36,4 @@ roundTripPrograms = describe "Program encodings round trip faithfully" do
   it "InstructionTriple <-> Instruction" do
     quickCheck \x -> (mnemonic x >>= assemble) === Just x
   it "Array Instruction <-> String" do
-    quickCheck \x -> (map _.i <$> runParser (lines $ prettyInstruction <$> x) program) == Right x <?> (lines $ prettyInstruction <$> x)
+    quickCheck \x -> (map _.i <$> runParser (lines $ prettyInstruction <$> x) program) === Right x

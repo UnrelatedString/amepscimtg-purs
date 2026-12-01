@@ -14,6 +14,7 @@ import Prelude
 
 import Control.Alternative ((<|>))
 import Control.Monad.Loops (untilJust)
+import Data.Array as Array
 import Data.Enum (class Enum, class BoundedEnum, Cardinality (Cardinality), fromEnum, toEnum)
 import Data.Enum.Generic (genericPred, genericSucc, genericToEnum, genericFromEnum)
 import Data.Foldable (class Foldable, intercalate)
@@ -335,6 +336,6 @@ spannedInstruction = do
   pure {begin, end, i}
 
 program :: forall m. Monad m => ParserT String m (Array SpannedInstruction)
-program = PC.skipMany nonCode *> PCA.many (spannedInstruction <* (PC.skipMany1 nonCode <|> PC.lookAhead PS.eof)) <* PS.eof
+program = map Array.fromFoldable $ PC.skipMany nonCode *> (PC.sepEndBy spannedInstruction $ PC.skipMany1 nonCode)
   where
   nonCode = void PSB.space <|> comment

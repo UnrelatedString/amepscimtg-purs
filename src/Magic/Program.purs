@@ -17,7 +17,7 @@ import Data.Foldable (class Foldable, foldl, intercalate)
 import Data.Generic.Rep (class Generic)
 import Data.Maybe (Maybe (..))
 import Data.Show.Generic (genericShow)
-import Parsing (ParserT)
+import Parsing (ParserT, Position)
 import Parsing as P
 import Parsing.Combinators as PC
 import Parsing.Combinators.Array as PCA
@@ -292,7 +292,20 @@ comment
   <|> PS.string "/*" *> void (PCA.manyTill_ PS.anyCodePoint $ PS.string "*/")
   <|> PS.string "{-" *> void (PCA.manyTill_ PS.anyCodePoint $ PS.string "-}")
 
-program :: forall m. Monad m => ParserT String m (Array Instruction)
-program = PC.skipMany nonCode *> PCA.many (instruction <* (PC.skipMany1 nonCode <|> PS.eof))
+type SpannedInstruction =
+  { begin :: Position
+  , end :: Position
+  , i :: Instruction
+  }
+
+spannedInstruction :: forall m. Monad m => ParserT String m SpannedInstruction
+spannedInstruction = do
+  begin <- P.position
+  i <- instruction
+  end <- P.position
+  pure {begin, end, i}
+
+program :: forall m. Monad m => ParserT String m (Array SpannedInstruction)
+program = PC.skipMany nonCode *> PCA.many (spannedInstruction <* (PC.skipMany1 nonCode <|> PS.eof))
   where
   nonCode = void PSB.space <|> comment
